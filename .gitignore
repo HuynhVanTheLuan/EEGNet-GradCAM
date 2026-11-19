@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+.env
+.venv/
+
+# Dữ liệu EEG và định danh bệnh nhân
+/data/**
+!/data/.gitkeep
+
+# Đầu ra cục bộ; chỉ thêm báo cáo đã được rà soát/chia sẻ khi phù hợp
+/outputs/**
+!/outputs/.gitkeep
+/checkpoints/
+/experiments/
+/reports/

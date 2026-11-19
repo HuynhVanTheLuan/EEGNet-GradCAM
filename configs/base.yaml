@@ -1,0 +1,43 @@
+seed: 42
+deterministic: true
+
+data:
+  main_dataset: CHB-MIT
+  selected_patients: 6
+  patient_grouping:
+    combine: [chb01, chb21]
+    combine_as: chb01_chb21
+  sampling_rate_hz: 256
+  bandpass_hz: [0.5, 40.0]
+  window_seconds: 4.0
+  train_stride_seconds:
+    non_seizure: 4.0
+    seizure: 0.5
+  evaluation_stride_seconds: 0.5
+  channels: 18
+
+validation:
+  strategy: GroupKFold
+  n_splits: 3
+  group_by_patient: true
+
+experiments:
+  preprocessing_variants: [ica, no_ica]
+  model: EEGNet
+  loss: weighted_cross_entropy
+  baselines: [logistic_regression]
+
+explainability:
+  method: Grad-CAM
+  target_layers: [temporal_conv, final_conv]
+  compare_target_layers: true
+
+siena:
+  inference_after_model_freeze: true
+  inference_runs: 1
+  tune_on_siena: false
+
+reporting:
+  quantitative_by_patient: true
+  qualitative_gradcam_after_model_selection: true
+  metrics: [accuracy, sensitivity, specificity, f1, pr_auc, mcc]
