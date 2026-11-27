@@ -8,7 +8,7 @@ Repo nghiên cứu phát hiện cơn động kinh từ EEG da đầu, hướng �
 
 Phương án thực nghiệm đã xác định; pipeline hiện chưa được triển khai.
 
-- So sánh tiền xử lý có ICA và không ICA bằng EEGNet + Weighted Cross-Entropy.
+- So sánh hai nhánh tiền xử lý ICA và không ICA bằng EEGNet + Weighted Cross-Entropy.
 - Baseline Logistic Regression.
 - Grad-CAM so sánh temporal convolution với lớp convolution cuối.
 - Đánh giá ngoài trên Siena sau khi đóng băng mô hình.
@@ -78,3 +78,13 @@ Repo chưa có lệnh chạy tiền xử lý, huấn luyện hoặc đánh giá.
 Đặt dữ liệu được phép sử dụng trong `data/`. Không commit EEG, thông tin định danh, checkpoint hay thông tin đăng nhập. Người dùng tự tải CHB-MIT và Siena từ nguồn được cấp phép và tuân thủ điều kiện sử dụng của PhysioNet.
 
 Mã nguồn được cung cấp cho mục đích học tập và nghiên cứu. Người dùng có trách nhiệm tuân thủ điều kiện sử dụng của CHB-MIT, Siena EEG và PhysioNet.
+
+### Kiểm chứng EEGNet và metric mức cửa sổ
+
+Chạy unit test bằng môi trường dự án:
+
+~~~bash
+conda run -n eegnet-gradcam python -m unittest discover -s tests -v
+~~~
+
+Smoke test tạo tensor giả (2, 18, 1024) rồi thêm chiều singleton theo giao diện đầu vào EEGNet của TorchEEG; test xác nhận đầu ra có hai lớp và hữu hạn. Hàm compute_window_metrics nhận nhãn thật và dự đoán cho từng cửa sổ (0 = không co giật, 1 = co giật), rồi trả sensitivity, specificity, F1 và accuracy. Mỗi cửa sổ được tính một lần; nếu tập nhãn không có ví dụ của một lớp, sensitivity hoặc specificity tương ứng bằng 0.0. Đây chỉ là kiểm tra giao diện bằng tensor giả, không phải kết quả đánh giá EEG.

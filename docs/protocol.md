@@ -1,27 +1,22 @@
-# Giao thức nghiên cứu
+# Giao thức đánh giá EEGNet
 
-## Phạm vi thực nghiệm
+## Dữ liệu và outer-test
+Dùng sáu nhóm CHB-MIT: P01 = chb01+chb21, P02 = chb03, P03 = chb05, P04 = chb08, P05 = chb14, P06 = chb23. Chia theo bệnh nhân trước khi tạo cửa sổ; mỗi EDF xử lý riêng. Manifest cố định tại `configs/splits/outer_inner_folds.json`.
 
-Dùng tập con 6 bệnh nhân CHB-MIT, dự kiến tổng dung lượng khoảng 10–11 GB. Gộp `chb01` và `chb21` thành cùng một nhóm độc lập khi chia dữ liệu. Đánh giá bằng GroupKFold 3-fold, nhóm theo bệnh nhân.
+| Fold | Train | Validation | Outer-test |
+|---|---|---|---|
+| 1 | P02, P03, P06 | P05 | P01, P04 |
+| 2 | P01, P03, P04 | P06 | P02, P05 |
+| 3 | P01, P04, P05 | P02 | P03, P06 |
 
-So sánh hai nhánh tiền xử lý có ICA và không ICA bằng cùng mô hình EEGNet với Weighted Cross-Entropy. Dùng một baseline Logistic Regression. Không thêm Shallow CNN vào phương án hiện tại.
+Mỗi nhóm làm outer-test đúng một lần. Chỉ validation được dùng chọn mô hình, checkpoint và ngưỡng. Nhóm validation là P05, P06, P02; P01, P03, P04 không làm validation. Ghi nhận đây là giới hạn của manifest; P01 cũng chiếm phần lớn thời lượng train ở fold 2–3. Chốt cả ba fold trước khi xem outer-test; không điều chỉnh theo test.
 
-## Tiền xử lý và cửa sổ
+## Tiền xử lý và chọn tham số
+Dùng 256 Hz, bandpass 0.5–40 Hz, cửa sổ 4 giây và thứ tự 18 kênh trong `configs/base.yaml`. Nhãn dương khi cửa sổ `[start,end)` chồng lấp khoảng cơn ít nhất 50%; không loại đoạn quanh cơn. Stride train nền/cơn 4.0/0.5 giây; validation/test 0.5 giây, giữ phân bố tự nhiên. Loại EDF thiếu kênh chuẩn theo quy tắc chất lượng.
 
-Cấu hình hiện tại dùng 256 Hz, lọc 0.5–40 Hz, cửa sổ 4 giây và 18 kênh. Khi train, stride đoạn nền là 4.0 giây và stride đoạn có cơn là 0.5 giây. Validation/test dùng stride 0.5 giây.
+So sánh ICA và không ICA với cùng EEGNet và các bước khác giữ nguyên. ICA fit riêng mỗi fold trên train: MNE Extended Infomax, `n_components=0.99`, seed 42, dùng bản sao high-pass 1 Hz để fit; áp dụng phép biến đổi train-fit lên train/validation/outer-test. Rà soát thành phần trên train, không xem nhãn cơn; dựa vào chuỗi hoạt hóa, phổ và trọng số kênh. Chỉ loại thành phần rõ ràng có xung chậm ưu thế ở kênh trán (mắt) hoặc hoạt động broadband không đều ưu thế ở kênh ngoại vi (cơ); giữ thành phần mơ hồ và lưu mã/lý do. Z-score từng kênh sau tiền xử lý, fit thống kê trên train rồi áp dụng cho validation/test. Tính trọng số loss từ tần suất nhãn cửa sổ train sau stride của từng fold.
 
-Chuẩn hóa phải được fit từ dữ liệu train của fold tương ứng. Không để bệnh nhân hoặc bản ghi liên quan rò rỉ giữa các phần train/validation/test. Chốt rõ cách tạo validation bên trong từng fold trước khi triển khai split; mọi lựa chọn mô hình/ngưỡng chỉ dùng dữ liệu huấn luyện/validation.
+EEGNet: learning rate {0.001, 0.0003}, weight decay {0, 0.0001}, batch 64, tối đa 100 epoch, patience 10 theo average precision (AP) validation. Logistic Regression: C {0.1, 1, 10}, `class_weight=balanced`, `max_iter=1000`. Seed 42. Chọn average precision (AP) validation cao nhất; hòa trong 0.0001 thì ưu tiên không ICA, Logistic Regression, regularization mạnh hơn, rồi thứ tự cấu hình. Ngưỡng mỗi fold: ngưỡng cao nhất đạt seizure sensitivity ≥0.80; nếu không đạt, sensitivity cao nhất, hòa thì specificity rồi ngưỡng cao hơn.
 
-## Grad-CAM
-
-Tạo Grad-CAM ở temporal convolution và đối chiếu với lớp convolution cuối. Chốt mô hình/thiết lập trước khi chọn ca để phân tích định tính; ghi rõ cách chọn ca và không dùng hình test để điều chỉnh mô hình.
-
-## Siena và báo cáo
-
-Sau khi đóng băng mô hình, chạy suy luận Siena đúng một lần. Không tinh chỉnh mô hình, ngưỡng hoặc tiền xử lý trên Siena. Báo cáo định lượng theo từng bệnh nhân và tổng hợp phù hợp; thực hiện phân tích định tính Grad-CAM sau khi đã chốt lựa chọn mô hình.
-
-Báo cáo accuracy, sensitivity, specificity, F1, PR-AUC và MCC; nêu số bệnh nhân/mẫu, cách tổng hợp metric, cấu hình và phiên bản môi trường. Chỉ ghi kết quả thực nghiệm đã chạy và kiểm tra.
-
-## Bảo vệ dữ liệu
-
-Chỉ sử dụng dữ liệu được phép truy cập. Không đưa EEG gốc, thông tin định danh bệnh nhân, checkpoint hoặc thông tin nhạy cảm lên Git. Dùng mã giả danh trong split và báo cáo. Kết quả mô hình/Grad-CAM là đầu ra nghiên cứu, không phải chẩn đoán lâm sàng.
+## Báo cáo và Grad-CAM
+Báo cáo accuracy, sensitivity, specificity, F1, PR-AUC (định nghĩa bằng average precision), MCC theo bệnh nhân; tổng hợp macro mean ± độ lệch chuẩn. Sau khi khóa model, threshold và test metrics, chạy Grad-CAM tại `temporal_conv` và `final_conv`. Chọn trước mỗi bệnh nhân outer-test: cửa sổ 4 giây từ onset cơn đầu tiên và 4 giây đầu EDF nền đầu tiên; ghi recording ordinal 1-based sau khi sắp xếp EDF theo relative path trong nhóm để nhận diện file; vẽ bất kể dự đoán, thiếu thì ghi thiếu. Không dùng heatmap chọn model. Siena chỉ suy luận một lần sau khi khóa model, không tinh chỉnh trên Siena. Các mục tiêu trong `AGENTS.md` không phải kết quả.

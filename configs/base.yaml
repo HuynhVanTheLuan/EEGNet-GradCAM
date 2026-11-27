@@ -6,7 +6,7 @@ data:
   selected_patients: 6
   patient_grouping:
     combine: [chb01, chb21]
-    combine_as: chb01_chb21
+    combine_as: P01
   sampling_rate_hz: 256
   bandpass_hz: [0.5, 40.0]
   window_seconds: 4.0
@@ -15,22 +15,90 @@ data:
     seizure: 0.5
   evaluation_stride_seconds: 0.5
   channels: 18
+  channel_order:
+    - FP1-F7
+    - F7-T7
+    - T7-P7
+    - P7-O1
+    - FP1-F3
+    - F3-C3
+    - C3-P3
+    - P3-O1
+    - FZ-CZ
+    - CZ-PZ
+    - FP2-F4
+    - F4-C4
+    - C4-P4
+    - P4-O2
+    - FP2-F8
+    - F8-T8
+    - T8-P8
+    - P8-O2
+  event_interval: half_open_start_inclusive_end_exclusive
+  window_label_rule: seizure_overlap_fraction_gte_threshold
+  seizure_window_min_overlap: 0.5
+  peri_ictal_exclusion_seconds: 0
+  normalization: per_channel_zscore_train_fold_only
 
 validation:
-  strategy: GroupKFold
+  strategy: patient_grouped_3fold_manifest
+  manifest: configs/splits/outer_inner_folds.json
   n_splits: 3
   group_by_patient: true
+  train_groups_per_fold: 3
+  validation_groups_per_fold: 1
+  outer_test_groups_per_fold: 2
+  primary_selection_metric: average_precision
+  threshold_rule: sensitivity_at_least_0.80_then_max_specificity
 
 experiments:
   preprocessing_variants: [ica, no_ica]
+  ica:
+    fit_scope: training_fold_only
+    method: infomax
+    extended: true
+    n_components: 0.99
+    fit_highpass_hz: 1.0
+    random_state: 42
+    component_review: blinded_manual
+    review_features: [activation_time_series, component_power_spectrum, channel_mixing_weights]
+    artifact_classes_to_exclude: [ocular, muscle]
+    ocular_rule: slow_stereotyped_transient_dominant_in_frontal_channels
+    muscle_rule: irregular_broadband_activity_dominant_in_peripheral_channels
+    ambiguous_components: retain
+    exclude_only_clear_artifacts: true
+    save_excluded_component_ids_and_reasons: true
+    apply_train_fit_to: [train, validation, outer_test]
   model: EEGNet
   loss: weighted_cross_entropy
   baselines: [logistic_regression]
+  tuning:
+    eegnet:
+      early_stopping_metric: average_precision
+      learning_rate: [0.001, 0.0003]
+      weight_decay: [0.0, 0.0001]
+      batch_size: 64
+      max_epochs: 100
+      early_stopping_patience: 10
+    logistic_regression:
+      C: [0.1, 1.0, 10.0]
+      class_weight: balanced
+      max_iter: 1000
+    tie_tolerance_average_precision: 0.0001
+    tie_break_order: [no_ica, logistic_regression, stronger_regularization, config_order]
+    stronger_regularization: {logistic_regression: lower_C, eegnet: higher_weight_decay}
+  loss_weights:
+    compute_from_training_fold_only: true
+    basis: post_stride_training_window_class_frequency
 
 explainability:
   method: Grad-CAM
   target_layers: [temporal_conv, final_conv]
   compare_target_layers: true
+  example_rule: [first_annotated_seizure_window, first_background_window]
+  examples_per_outer_test_patient: 2
+  select_after_test_metrics_frozen: true
+  use_for_model_selection: false
 
 siena:
   inference_after_model_freeze: true
@@ -39,5 +107,8 @@ siena:
 
 reporting:
   quantitative_by_patient: true
+  aggregation: macro_mean_and_standard_deviation_by_patient
   qualitative_gradcam_after_model_selection: true
   metrics: [accuracy, sensitivity, specificity, f1, pr_auc, mcc]
+  target_sensitivity_for_threshold: 0.80
+  pr_auc_definition: average_precision
