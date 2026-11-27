@@ -48,7 +48,7 @@ validation:
   train_groups_per_fold: 3
   validation_groups_per_fold: 1
   outer_test_groups_per_fold: 2
-  primary_selection_metric: pr_auc
+  primary_selection_metric: average_precision
   threshold_rule: sensitivity_at_least_0.80_then_max_specificity
 
 experiments:
@@ -74,6 +74,7 @@ experiments:
   baselines: [logistic_regression]
   tuning:
     eegnet:
+      early_stopping_metric: average_precision
       learning_rate: [0.001, 0.0003]
       weight_decay: [0.0, 0.0001]
       batch_size: 64
@@ -83,7 +84,7 @@ experiments:
       C: [0.1, 1.0, 10.0]
       class_weight: balanced
       max_iter: 1000
-    tie_tolerance_pr_auc: 0.0001
+    tie_tolerance_average_precision: 0.0001
     tie_break_order: [no_ica, logistic_regression, stronger_regularization, config_order]
     stronger_regularization: {logistic_regression: lower_C, eegnet: higher_weight_decay}
   loss_weights:
@@ -110,3 +111,4 @@ reporting:
   qualitative_gradcam_after_model_selection: true
   metrics: [accuracy, sensitivity, specificity, f1, pr_auc, mcc]
   target_sensitivity_for_threshold: 0.80
+  pr_auc_definition: average_precision

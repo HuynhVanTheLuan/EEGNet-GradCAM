@@ -3,48 +3,29 @@
   "random_seed": 42,
   "sampling_rate_hz": 256,
   "window_samples": 1024,
-  "grouping": "Six independent patient groups; chb01/chb21 stay together as P01.",
+  "grouping": "Use pseudonymous group_id values P01-P06; P01 combines the linked case directories defined in configs/base.yaml.",
   "patient_groups": {
     "P01": {
-      "case_ids": [
-        "chb01",
-        "chb21"
-      ],
       "duration_hours": 73.382,
       "seizure_events": 11
     },
     "P02": {
-      "case_ids": [
-        "chb03"
-      ],
       "duration_hours": 38.002,
       "seizure_events": 7
     },
     "P03": {
-      "case_ids": [
-        "chb05"
-      ],
       "duration_hours": 39.003,
       "seizure_events": 5
     },
     "P04": {
-      "case_ids": [
-        "chb08"
-      ],
       "duration_hours": 20.006,
       "seizure_events": 5
     },
     "P05": {
-      "case_ids": [
-        "chb14"
-      ],
       "duration_hours": 26.0,
       "seizure_events": 8
     },
     "P06": {
-      "case_ids": [
-        "chb23"
-      ],
       "duration_hours": 26.558,
       "seizure_events": 7
     }
@@ -56,7 +37,7 @@
       "validation_groups": 1,
       "outer_test_groups": 2
     },
-    "rationale": "Balance test seizure-event counts (16, 15, 12) and test durations as feasible with the combined chb01/chb21 group.",
+    "rationale": "Balance outer-test seizure-event counts (16, 15, 12) and test durations as feasible while keeping linked recordings in P01 together.",
     "folds": [
       {
         "fold_id": "fold_1",
@@ -77,37 +58,33 @@
           {
             "group_id": "P01",
             "seizure_window": {
-              "case_id": "chb01",
-              "edf_file": "chb01_03.edf",
               "event_index": 1,
               "window_start_sample": 766976,
               "window_end_sample_exclusive": 768000,
-              "rule": "first summary event; 4-second window starts at annotated onset"
+              "rule": "first summary event; 4-second window starts at annotated onset",
+              "recording_ordinal": 3
             },
             "background_window": {
-              "case_id": "chb01",
-              "edf_file": "chb01_01.edf",
               "window_start_sample": 0,
               "window_end_sample_exclusive": 1024,
-              "rule": "first seizure-free EDF; first 4 seconds"
+              "rule": "first seizure-free EDF; first 4 seconds",
+              "recording_ordinal": 1
             }
           },
           {
             "group_id": "P04",
             "seizure_window": {
-              "case_id": "chb08",
-              "edf_file": "chb08_02.edf",
               "event_index": 1,
               "window_start_sample": 683520,
               "window_end_sample_exclusive": 684544,
-              "rule": "first summary event; 4-second window starts at annotated onset"
+              "rule": "first summary event; 4-second window starts at annotated onset",
+              "recording_ordinal": 1
             },
             "background_window": {
-              "case_id": "chb08",
-              "edf_file": "chb08_03.edf",
               "window_start_sample": 0,
               "window_end_sample_exclusive": 1024,
-              "rule": "first seizure-free EDF; first 4 seconds"
+              "rule": "first seizure-free EDF; first 4 seconds",
+              "recording_ordinal": 2
             }
           }
         ]
@@ -131,37 +108,33 @@
           {
             "group_id": "P02",
             "seizure_window": {
-              "case_id": "chb03",
-              "edf_file": "chb03_01.edf",
               "event_index": 1,
               "window_start_sample": 92672,
               "window_end_sample_exclusive": 93696,
-              "rule": "first summary event; 4-second window starts at annotated onset"
+              "rule": "first summary event; 4-second window starts at annotated onset",
+              "recording_ordinal": 1
             },
             "background_window": {
-              "case_id": "chb03",
-              "edf_file": "chb03_05.edf",
               "window_start_sample": 0,
               "window_end_sample_exclusive": 1024,
-              "rule": "first seizure-free EDF; first 4 seconds"
+              "rule": "first seizure-free EDF; first 4 seconds",
+              "recording_ordinal": 5
             }
           },
           {
             "group_id": "P05",
             "seizure_window": {
-              "case_id": "chb14",
-              "edf_file": "chb14_03.edf",
               "event_index": 1,
               "window_start_sample": 508416,
               "window_end_sample_exclusive": 509440,
-              "rule": "first summary event; 4-second window starts at annotated onset"
+              "rule": "first summary event; 4-second window starts at annotated onset",
+              "recording_ordinal": 3
             },
             "background_window": {
-              "case_id": "chb14",
-              "edf_file": "chb14_01.edf",
               "window_start_sample": 0,
               "window_end_sample_exclusive": 1024,
-              "rule": "first seizure-free EDF; first 4 seconds"
+              "rule": "first seizure-free EDF; first 4 seconds",
+              "recording_ordinal": 1
             }
           }
         ]
@@ -185,37 +158,33 @@
           {
             "group_id": "P03",
             "seizure_window": {
-              "case_id": "chb05",
-              "edf_file": "chb05_06.edf",
               "event_index": 1,
               "window_start_sample": 106752,
               "window_end_sample_exclusive": 107776,
-              "rule": "first summary event; 4-second window starts at annotated onset"
+              "rule": "first summary event; 4-second window starts at annotated onset",
+              "recording_ordinal": 6
             },
             "background_window": {
-              "case_id": "chb05",
-              "edf_file": "chb05_01.edf",
               "window_start_sample": 0,
               "window_end_sample_exclusive": 1024,
-              "rule": "first seizure-free EDF; first 4 seconds"
+              "rule": "first seizure-free EDF; first 4 seconds",
+              "recording_ordinal": 1
             }
           },
           {
             "group_id": "P06",
             "seizure_window": {
-              "case_id": "chb23",
-              "edf_file": "chb23_06.edf",
               "event_index": 1,
               "window_start_sample": 1014272,
               "window_end_sample_exclusive": 1015296,
-              "rule": "first summary event; 4-second window starts at annotated onset"
+              "rule": "first summary event; 4-second window starts at annotated onset",
+              "recording_ordinal": 1
             },
             "background_window": {
-              "case_id": "chb23",
-              "edf_file": "chb23_07.edf",
               "window_start_sample": 0,
               "window_end_sample_exclusive": 1024,
-              "rule": "first seizure-free EDF; first 4 seconds"
+              "rule": "first seizure-free EDF; first 4 seconds",
+              "recording_ordinal": 2
             }
           }
         ]
@@ -228,5 +197,7 @@
     "primary_validation_metric": "Average precision (PR-AUC) for seizure windows.",
     "threshold": "Choose the largest validation score threshold with sensitivity >= 0.80. If none reaches 0.80, choose maximum sensitivity; ties: higher specificity, then higher threshold.",
     "gradcam": "After test metrics are frozen, render the prelisted seizure/background window per test patient. Do not select by attractive heatmaps."
-  }
+  },
+  "recording_index_rule": "recording_ordinal is 1-based within group_id, after sorting local EDF relative paths lexicographically.",
+  "validation_coverage_limitation": "Validation groups are P05, P06, and P02; P01, P03, and P04 are never validation groups. Folds 2 and 3 also contain the long-duration P01 group in training."
 }
