@@ -2,7 +2,7 @@
 
 Repo nghiên cứu phát hiện cơn động kinh từ EEG da đầu, hướng đến dùng CHB-MIT để phát triển mô hình và Siena để đánh giá ngoài.
 
-> **Status: Early development.** Hiện repo gồm cấu hình nền và tiện ích hỗ trợ tái lập thí nghiệm.
+> **Trạng thái: Đang phát triển.** Repo hiện có cấu hình thí nghiệm, tiện ích tái lập, kiểm tra EEGNet/metric/Grad-CAM và công cụ đọc nhãn cơn CHB-MIT, kiểm kê EDF, vẽ tín hiệu để rà soát nhãn.
 
 ## Tính năng
 
@@ -10,7 +10,7 @@ Phương án thực nghiệm đã xác định; pipeline hiện chưa được t
 
 - So sánh hai nhánh tiền xử lý ICA và không ICA bằng EEGNet + Weighted Cross-Entropy.
 - Baseline Logistic Regression.
-- Grad-CAM so sánh temporal convolution với lớp convolution cuối.
+- Grad-CAM so sánh `temporal_conv` (`block1.0` / `block1.1`) với lớp convolution cuối `final_conv` (`block2.1`).
 - Đánh giá ngoài trên Siena sau khi đóng băng mô hình.
 
 ## Cấu trúc
@@ -18,21 +18,32 @@ Phương án thực nghiệm đã xác định; pipeline hiện chưa được t
 ```text
 EEGNet-GradCAM/
 ├── configs/
-│   └── base.yaml
+│   ├── base.yaml
+│   └── splits/
+│       ├── fold_assignments.csv
+│       └── outer_inner_folds.json
 ├── data/
 ├── docs/
 │   └── protocol.md
 ├── outputs/
 ├── scripts/
-│   └── README.md
+│   ├── README.md
+│   └── prepare_chbmit_labels.py
 ├── src/
 │   ├── evaluation/
+│   │   └── metrics.py
 │   ├── explainability/
+│   │   └── gradcam.py
 │   ├── models/
 │   ├── preprocessing/
+│   │   └── chbmit_summary.py
 │   ├── training/
 │   └── utils/
 │       └── reproducibility.py
+├── tests/
+│   ├── test_chbmit_summary.py
+│   ├── test_eegnet_smoke.py
+│   └── test_metrics.py
 ├── .gitignore
 ├── README.md
 ├── environment.yml
@@ -63,15 +74,33 @@ Trong notebook, clone repo rồi chuyển vào thư mục dự án. Tạo môi t
 ! .venv/bin/python -m pip check
 ```
 
-Kiểm tra runtime GPU bằng `!nvidia-smi`. Chọn bản PyTorch tương thích với driver nếu cần dùng CUDA; ghi nhận phiên bản Python, PyTorch, phần cứng và driver cho mỗi lần chạy.
+## Kiểm tra mô hình, metric và Grad-CAM
+
+Chạy toàn bộ unit test bằng môi trường dự án:
+
+```bash
+conda run -n eegnet-gradcam python -m unittest discover -s tests -v
+```
+
+- `tests/test_eegnet_smoke.py`: kiểm chứng `EEGNet` của TorchEEG với tensor giả `(2, 18, 1024)` và kiểm tra forward/backward hook Grad-CAM tại `temporal_conv`, `temporal_bn` và `final_conv` (bảo đảm gradient hữu hạn và gỡ hook sạch sẽ).
+- `tests/test_metrics.py`: kiểm tra `compute_window_metrics` trả về `sensitivity`, `specificity`, `f1`, `accuracy`, `mcc` và `pr_auc` (khi truyền `y_score`).
+
+## Tạo nhãn cơn và ảnh kiểm tra tín hiệu CHB-MIT
+
+Chạy lệnh từ thư mục gốc repo sau khi tạo môi trường theo hướng dẫn ở trên. Dữ liệu phải được tải riêng từ PhysioNet; `--data-root` cần trỏ tới thư mục chứa các thư mục bệnh nhân (`chb01/`, `chb03/`...) với file `*-summary.txt` và EDF tương ứng.
+
+```bash
+conda run -n eegnet-gradcam python scripts/prepare_chbmit_labels.py \
+  --data-root "/path/to/chbmit" \
+  --output-dir outputs/kiem_tra_nhan_con \
+  --min-plots 12
+```
+
+Thay `"/path/to/chbmit"` bằng đường dẫn thật; nếu dữ liệu nằm trong `data/chbmit` của repo, dùng `--data-root data/chbmit`. Lệnh tạo `kiem_ke_ban_ghi.csv` (danh sách bản ghi và trạng thái kiểm tra), `nhan_cac_con.csv` (nhãn cơn theo giây và mẫu), `danh_sach_anh_kiem_tra.csv` (các ảnh đã chọn và trạng thái), cùng ảnh trong `anh_kiem_tra_con/`. Nếu chỉ có summary mà chưa có EDF, bảng nhãn vẫn được tạo nhưng ảnh sẽ không được vẽ.
 
 ## Seed và tái lập
 
-Seed mặc định là `42` trong `configs/base.yaml`. `src/utils/reproducibility.py` cung cấp `set_seed` và `seed_worker`; pipeline cần gọi `set_seed(42, deterministic=True)` trước khi khởi tạo dataset, model và DataLoader. Đặt `PYTHONHASHSEED=42` trước khi khởi chạy tiến trình Python. Repo hiện chưa có entry point huấn luyện/đánh giá để gọi các hàm này.
-
-## Cách sử dụng
-
-Repo chưa có lệnh chạy tiền xử lý, huấn luyện hoặc đánh giá. Cấu hình môi trường có thể cài và kiểm tra độc lập như hướng dẫn trên; các thí nghiệm sẽ được hướng dẫn khi entry point được thêm.
+Seed mặc định là `42` trong `configs/base.yaml`. `src/utils/reproducibility.py` cung cấp `set_seed` và `seed_worker`; pipeline cần gọi `set_seed(42, deterministic=True)` trước khi khởi tạo dataset, model và DataLoader. Đặt `PYTHONHASHSEED=42` trước khi khởi chạy tiến trình Python.
 
 ## Dữ liệu
 
