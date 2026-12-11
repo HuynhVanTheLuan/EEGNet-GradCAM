@@ -8,3 +8,4 @@ scipy==1.10.1
 scikit-learn==1.6.1
 PyYAML==6.0.2
 mne-icalabel==0.10.0
+matplotlib==3.11.2
