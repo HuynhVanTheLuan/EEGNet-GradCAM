@@ -11,7 +11,7 @@ data:
   bandpass_hz: [0.5, 40.0]
   window_seconds: 4.0
   train_stride_seconds:
-    non_seizure: 4.0
+    non_seizure: 0.5
     seizure: 0.5
   evaluation_stride_seconds: 0.5
   channels: 18
@@ -75,26 +75,23 @@ experiments:
   tuning:
     eegnet:
       early_stopping_metric: average_precision
-      learning_rate: [0.001, 0.0003]
-      weight_decay: [0.0, 0.0001]
+      learning_rate: [0.001]
+      weight_decay: [0.0]
       batch_size: 64
-      max_epochs: 100
-      early_stopping_patience: 10
+      max_epochs: 12
+      early_stopping_patience: 3
     logistic_regression:
-      C: [0.1, 1.0, 10.0]
+      C: [1.0]
       class_weight: balanced
       max_iter: 1000
-    tie_tolerance_average_precision: 0.0001
-    tie_break_order: [no_ica, logistic_regression, stronger_regularization, config_order]
-    stronger_regularization: {logistic_regression: lower_C, eegnet: higher_weight_decay}
   loss_weights:
     compute_from_training_fold_only: true
     basis: post_stride_training_window_class_frequency
 
 explainability:
   method: Grad-CAM
-  target_layers: [temporal_conv, final_conv]
-  compare_target_layers: true
+  target_layers: [final_conv]
+  compare_target_layers: false
   example_rule: [first_annotated_seizure_window, first_background_window]
   examples_per_outer_test_patient: 2
   select_after_test_metrics_frozen: true
@@ -109,6 +106,5 @@ reporting:
   quantitative_by_patient: true
   aggregation: macro_mean_and_standard_deviation_by_patient
   qualitative_gradcam_after_model_selection: true
-  metrics: [accuracy, sensitivity, specificity, f1, pr_auc, mcc]
+  metrics: [accuracy, sensitivity, specificity, f1]
   target_sensitivity_for_threshold: 0.80
-  pr_auc_definition: average_precision

@@ -1,30 +1,44 @@
-# Giao thức đánh giá EEGNet
+# Giao thức nghiên cứu
 
-## Dữ liệu và outer-test
-Dùng sáu nhóm CHB-MIT: P01 = chb01+chb21, P02 = chb03, P03 = chb05, P04 = chb08, P05 = chb14, P06 = chb23. Chia theo bệnh nhân trước khi tạo cửa sổ; mỗi EDF xử lý riêng. Manifest cố định tại `configs/splits/outer_inner_folds.json`.
+## Dữ liệu và chia tập
 
-| Fold | Train | Validation | Outer-test |
+Dùng CHB-MIT để phát triển và Siena để đánh giá ngoài trên bệnh nhân chưa dùng khi phát triển. Tập con CHB-MIT gồm sáu nhóm bệnh nhân, gộp các bản ghi thuộc cùng người vào P01. Giữ manifest tại `configs/splits/outer_inner_folds.json`. Chia theo bệnh nhân trước khi tạo cửa sổ.
+
+| Fold | Train | Validation | Test |
 |---|---|---|---|
 | 1 | P02, P03, P06 | P05 | P01, P04 |
 | 2 | P01, P03, P04 | P06 | P02, P05 |
 | 3 | P01, P04, P05 | P02 | P03, P06 |
 
-Mỗi nhóm làm outer-test đúng một lần. Chỉ validation được dùng chọn mô hình, checkpoint và ngưỡng. Nhóm validation là P05, P06, P02; P01, P03, P04 không làm validation. Ghi nhận đây là giới hạn của manifest; P01 cũng chiếm phần lớn thời lượng train ở fold 2–3. Chốt cả ba fold trước khi xem outer-test; không điều chỉnh theo test.
+Mỗi nhóm xuất hiện ở test một lần. Chỉ dùng validation để chọn checkpoint và ngưỡng. Khóa lựa chọn của cả ba fold trước khi xem kết quả test.
 
-## Tiền xử lý, quy tắc loại file và chọn tham số
-Dùng 256 Hz, bandpass 0.5–40 Hz, cửa sổ 4 giây và thứ tự 18 kênh trong `configs/base.yaml`. Nhãn dương khi cửa sổ `[start,end)` chồng lấp khoảng cơn ít nhất 50%; không loại đoạn quanh cơn. Stride train nền/cơn 4.0/0.5 giây; validation/test 0.5 giây, giữ phân bố tự nhiên.
+## Tiền xử lý
 
-Quy tắc loại file EDF khi kiểm kê từ summary và header MNE (`src/preprocessing/chbmit_summary.py`):
-1. `missing_standard_channel`: loại nếu thiếu bất kỳ kênh nào trong 18 kênh chuẩn (`configs/base.yaml -> data.channel_order`).
-2. `invalid_sampling_rate`: loại nếu tần số lấy mẫu khác `256 Hz`.
-3. `duration_lt_window`: loại nếu thời lượng bản ghi nhỏ hơn 4.0 giây (1024 mẫu) hoặc không hợp lệ.
-4. `invalid_seizure_interval`: loại bản ghi/sự kiện nếu `end_sec <= start_sec`, `start_sec < 0`, vượt quá thời lượng bản ghi hoặc số cơn khai báo không khớp.
-5. `unreadable_edf`: loại nếu MNE không đọc được file EDF hoặc header EDF thực tế vi phạm các điều kiện 1–3.
-Các kênh giả `-` (`chb14`, `chb21`) và kênh lặp `T8-P8` (lấy bản ghi đầu theo `channel_order`) không bị loại nếu đủ 18 kênh chuẩn.
+- Dùng 18 kênh bipolar theo thứ tự trong cấu hình và 256 Hz. Kiểm tra kênh, tần số, thời lượng, nhãn và khả năng đọc EDF. Ghi lý do loại bản ghi.
+- Lọc bandpass 0,5–40 Hz bằng MNE. Không thêm notch riêng.
+- Cửa sổ 4 giây, stride 0,5 giây cho train, validation và test. Nhãn dương khi ít nhất 50% cửa sổ giao với khoảng cơn đã chú thích. Xử lý từng EDF riêng.
+- So sánh có ICA và không ICA. Fit Extended Infomax riêng trên dữ liệu train của mỗi fold, seed 42, dùng bản sao high-pass 1 Hz để fit. Chỉ loại thành phần nhiễu mắt hoặc cơ rõ ràng qua rà soát train và ghi lý do. Giữ thành phần chưa chắc chắn.
+- Chuẩn hóa Z-score theo kênh bằng thống kê train của từng fold. Áp dụng thống kê đó cho validation và test.
 
-So sánh ICA và không ICA với cùng EEGNet và các bước khác giữ nguyên. ICA fit riêng mỗi fold trên train: MNE Extended Infomax, `n_components=0.99`, seed 42, dùng bản sao high-pass 1 Hz để fit; áp dụng phép biến đổi train-fit lên train/validation/outer-test. Rà soát thành phần trên train, không xem nhãn cơn; dựa vào chuỗi hoạt hóa, phổ và trọng số kênh. Chỉ loại thành phần rõ ràng có xung chậm ưu thế ở kênh trán (mắt) hoặc hoạt động broadband không đều ưu thế ở kênh ngoại vi (cơ); giữ thành phần mơ hồ và lưu mã/lý do. Z-score từng kênh sau tiền xử lý, fit thống kê trên train rồi áp dụng cho validation/test. Tính trọng số loss từ tần suất nhãn cửa sổ train sau stride của từng fold.
+## Huấn luyện và đánh giá
 
-EEGNet: learning rate {0.001, 0.0003}, weight decay {0, 0.0001}, batch 128, tối đa 12 epoch, patience 3 theo average precision (AP) validation. Batch/epoch/patience là giới hạn chạy thực nghiệm đã chốt trong timeline, không phải thông số được quy định trong đề cương. Logistic Regression: C {0.1, 1, 10}, `class_weight=balanced`, `max_iter=1000`. Seed 42. Chọn average precision (AP) validation cao nhất; hòa trong 0.0001 thì ưu tiên không ICA, Logistic Regression, regularization mạnh hơn, rồi thứ tự cấu hình. Ngưỡng mỗi fold: ngưỡng cao nhất đạt seizure sensitivity ≥0.80; nếu không đạt, sensitivity cao nhất, hòa thì specificity rồi ngưỡng cao hơn.
+Giữ kiến trúc EEGNet. Dùng Weighted Cross-Entropy với trọng số tính từ nhãn cửa sổ train. Cấu hình nhẹ ban đầu dùng learning rate 0,001, weight decay 0, batch 64, tối đa 12 epoch và dừng sớm sau 3 epoch không cải thiện average precision trên validation. Seed 42. Dùng Logistic Regression trên đặc trưng công suất các dải tần làm baseline, C = 1 và class_weight = balanced.
 
-## Báo cáo và Grad-CAM
-Báo cáo accuracy, sensitivity, specificity, F1, PR-AUC (định nghĩa bằng average precision), MCC theo bệnh nhân; tổng hợp macro mean ± độ lệch chuẩn. Sau khi khóa model, threshold và test metrics, chạy Grad-CAM tại `temporal_conv` và `final_conv`. Chọn trước mỗi bệnh nhân outer-test: cửa sổ 4 giây từ onset cơn đầu tiên và 4 giây đầu EDF nền đầu tiên; ghi recording ordinal 1-based sau khi sắp xếp EDF theo relative path trong nhóm để nhận diện file; vẽ bất kể dự đoán, thiếu thì ghi thiếu. Không dùng heatmap chọn model. Siena chỉ suy luận một lần sau khi khóa model, không tinh chỉnh trên Siena. Mục tiêu nghiên cứu là giả thuyết hoặc kỳ vọng, không phải kết quả; chỉ báo cáo kết quả sau khi có thực nghiệm và kiểm chứng.
+Chọn ngưỡng trên validation với sensitivity ít nhất 0,80 nếu đạt được. Báo cáo accuracy, sensitivity, specificity và F1 theo bệnh nhân, tổng hợp trung bình và độ lệch chuẩn. Ghi số mẫu, ngưỡng, checkpoint và cấu hình. Các mục tiêu nghiên cứu cần được kiểm chứng bằng kết quả thực nghiệm.
+
+Sau khi khóa mô hình, đánh giá Siena một lần với các kênh tương thích và thống kê chuẩn hóa từ CHB-MIT. Ghi các bản ghi không tương thích. Không tinh chỉnh trên Siena. Tạo Grad-CAM tại lớp convolution cuối trên các cửa sổ cơn và nền được chọn trước. Rà soát định tính theo đặc điểm EEG và ghi giới hạn độ phân giải theo kênh. Kết quả phục vụ nghiên cứu.
+
+## Chạy tiền xử lý CHB-MIT
+
+```bash
+python scripts/preprocess_chbmit_no_ica.py --data-root /path/to/chbmit --limit-recordings 1
+python scripts/preprocess_chbmit_no_ica.py --data-root /path/to/chbmit
+python scripts/preprocess_chbmit_ica.py --stage fit --fold fold_1
+# Điền bảng đoạn nền sạch cục bộ khi chương trình yêu cầu, rồi chạy lại.
+# Rà soát các thành phần ICA trên train trước khi áp dụng.
+python scripts/preprocess_chbmit_ica.py --stage apply --fold fold_1 --review-confirmed --verify-only
+```
+
+Lặp lại cho từng fold. Đối chiếu đoạn nền 300–600 giây với nhãn cơn trước khi fit. Bảng đoạn fit có các cột group_id, source_edf, start_seconds, duration_seconds. Bảng rà soát có fold_id, component_index, artifact_class và reason. Nếu không có thành phần rõ ràng, giữ tất cả và ghi nhận quyết định. Dữ liệu, bảng đường dẫn và mô hình chỉ lưu cục bộ trong data/.
+
+Với `--verify-only`, chương trình áp dụng ICA và kiểm tra tín hiệu từng bản ghi, lưu bảng kiểm tra mà không lưu thêm bản FIF. Khi huấn luyện, đọc FIF không ICA rồi dùng `apply_fold_ica` với mô hình và danh sách loại của đúng fold. Bỏ `--verify-only` nếu có đủ dung lượng để lưu toàn bộ nhánh ICA.

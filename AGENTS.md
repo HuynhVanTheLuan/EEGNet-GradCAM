@@ -1,5 +1,10 @@
 # EEGNet + Grad-CAM Research Project
 
+## Core rule for repository language
+
+- Never use timeline task codes, milestone numbers, or other schedule-specific shorthand in repository files, including code, comments, filenames, paths, configuration, tests, documentation, and commit messages.
+- Use clear, descriptive names for the actual functionality so readers can understand it without the external timeline. Keep timeline-to-code mapping in the timeline or conversation only. Technical identifiers with established meanings are allowed.
+
 ## Tools and datasets
 
 - Use Python, PyTorch, MNE-Python, scikit-learn and pandas.
