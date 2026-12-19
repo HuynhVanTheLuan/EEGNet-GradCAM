@@ -42,7 +42,7 @@ def resolve_eegnet_target_layer(model: nn.Module, target: str) -> nn.Module:
 def compute_eegnet_gradcam(
     model: nn.Module,
     inputs: torch.Tensor,
-    target: str = "temporal_conv",
+    target: str = "final_conv",
     target_class: int = 1,
 ) -> GradCAMOutput:
     """Run one forward/backward pass with registered hooks and return Grad-CAM.
