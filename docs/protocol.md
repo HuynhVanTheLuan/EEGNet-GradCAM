@@ -42,3 +42,14 @@ python scripts/preprocess_chbmit_ica.py --stage apply --fold fold_1 --review-con
 Lặp lại cho từng fold. Đối chiếu đoạn nền 300–600 giây với nhãn cơn trước khi fit. Bảng đoạn fit có các cột group_id, source_edf, start_seconds, duration_seconds. Bảng rà soát có fold_id, component_index, artifact_class và reason. Nếu không có thành phần rõ ràng, giữ tất cả và ghi nhận quyết định. Dữ liệu, bảng đường dẫn và mô hình chỉ lưu cục bộ trong data/.
 
 Với `--verify-only`, chương trình áp dụng ICA và kiểm tra tín hiệu từng bản ghi, lưu bảng kiểm tra mà không lưu thêm bản FIF. Khi huấn luyện, đọc FIF không ICA rồi dùng `apply_fold_ica` với mô hình và danh sách loại của đúng fold. Bỏ `--verify-only` nếu có đủ dung lượng để lưu toàn bộ nhánh ICA.
+
+## Kiểm tra chia tập
+
+Chạy trước khi tạo cửa sổ. Hai manifest CSV và JSON phải thống nhất, các vai trò trong mỗi fold phải độc lập theo nhóm bệnh nhân, và mỗi nhóm chỉ xuất hiện một lần ở outer-test.
+
+```bash
+python scripts/validate_patient_splits.py
+python scripts/validate_patient_splits.py --inventory outputs/chbmit_quality/kiem_ke_ban_ghi.csv
+```
+
+Tùy chọn thứ hai kiểm tra thêm ánh xạ bản ghi CHB-MIT về nhóm bệnh nhân và phát hiện bản ghi trùng. Giữ bảng kiểm kê cục bộ.
