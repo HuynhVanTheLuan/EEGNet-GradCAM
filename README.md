@@ -2,7 +2,7 @@
 
 Dự án nghiên cứu phân loại cửa sổ EEG có cơn và không có cơn. CHB-MIT dùng để phát triển mô hình, Siena dùng để đánh giá ngoài trên bệnh nhân chưa tham gia phát triển.
 
-> **Trạng thái đang phát triển.** Đã có công cụ kiểm kê, tiền xử lý CHB-MIT, kiểm tra chia tập, EEGNet và Grad-CAM ở mức kiểm thử. Pipeline tạo cửa sổ, huấn luyện và đánh giá đầy đủ đang được phát triển.
+> **Trạng thái đang phát triển.** Đã có công cụ kiểm kê, tiền xử lý CHB-MIT, kiểm tra chia tập, EEGNet và Grad-CAM ở mức kiểm thử. Đã có bộ tạo cửa sổ và DataLoader đọc theo nhu cầu. Pipeline huấn luyện và đánh giá đầy đủ đang được phát triển.
 
 ## Phương án nghiên cứu
 
@@ -113,6 +113,10 @@ python scripts/preprocess_chbmit_no_ica.py --data-root /path/to/chbmit --limit-r
 ```
 
 Trong Colab, thay `python` bằng `.venv/bin/python` và thêm `!` trước mỗi lệnh. Lệnh lọc trên chỉ chạy thử một bản ghi. Hướng dẫn xử lý toàn bộ và fit ICA theo fold nằm trong [giao thức](docs/protocol.md). ICA cần rà soát thành phần trên dữ liệu train trước khi áp dụng.
+
+## Tạo cửa sổ và DataLoader
+
+Xem [hướng dẫn chuẩn hóa và đọc theo nhu cầu](docs/protocol.md#cửa-sổ-và-dataloader) để chuẩn bị thống kê theo fold cho hai nhánh. EEGNet sử dụng [TorchEEG](https://github.com/torcheeg/torcheeg).
 
 ## Seed và kiểm thử
 
