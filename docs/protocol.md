@@ -53,3 +53,44 @@ python scripts/validate_patient_splits.py --inventory outputs/chbmit_quality/kie
 ```
 
 Tùy chọn thứ hai kiểm tra thêm ánh xạ bản ghi CHB-MIT về nhóm bệnh nhân và phát hiện bản ghi trùng. Giữ bảng kiểm kê cục bộ.
+
+## Cửa sổ và DataLoader
+
+Đọc FIF đã lọc từ manifest và nối với bảng kiểm kê, nhãn theo nhóm bệnh nhân và bản ghi. Chỉ dùng bản ghi hợp lệ. Mỗi EDF có lưới bắt đầu tại mẫu 0, bước 128 mẫu, chiều dài 1024 mẫu. Bỏ phần đuôi không đủ cửa sổ và không nối qua ranh giới EDF. Nhãn 1 khi hợp các khoảng cơn nửa mở giao ít nhất 512 mẫu với cửa sổ. Mọi tập dùng cùng quy tắc.
+
+Thống kê Z-score là trung bình và độ lệch chuẩn tổng thể theo kênh trên từng mẫu tín hiệu duy nhất của các bản ghi train trong fold, kể cả phần đuôi. Tính theo khối để giới hạn bộ nhớ. Validation và outer-test dùng thống kê train tương ứng. Nhánh ICA áp dụng mô hình và danh sách loại đã rà soát của fold lên từng đoạn đọc trước khi chuẩn hóa. Không fit lại ICA trên cửa sổ.
+
+```bash
+python scripts/prepare_window_loaders.py --index-only
+python scripts/prepare_window_loaders.py --variant no_ica --check-batch
+# Chỉ chạy sau khi đã rà soát thành phần ICA của từng fold.
+python scripts/prepare_window_loaders.py --variant ica --review-confirmed --check-batch
+```
+
+Có thể dùng `--fold fold_1` để giới hạn một fold. Lệnh tính thống kê đọc toàn bộ tín hiệu train nên có thể mất thời gian. Kết quả JSON lưu cục bộ trong `data/processed/window_statistics/`. Chế độ chỉ lập chỉ mục đếm cửa sổ từ metadata, chưa kiểm tra mẫu tín hiệu.
+
+Ví dụ sử dụng trong mã huấn luyện, chạy từ thư mục gốc repo
+
+```python
+import json
+from pathlib import Path
+from src.preprocessing.window_pipeline import (
+    load_project, project_records, make_loaders,
+)
+from src.utils.reproducibility import set_seed
+
+config, splits = load_project(Path("."))
+set_seed(config["seed"], config["deterministic"])
+records = project_records(
+    "data/processed/chbmit_preprocessing",
+    "outputs/chbmit_quality/kiem_ke_ban_ghi.csv",
+    "outputs/chbmit_quality/nhan_cac_con.csv",
+)
+fold = splits["fold_design"]["folds"][0]
+stats = json.loads(Path("data/processed/window_statistics/fold_1_no_ica.json").read_text())
+loaders = make_loaders(records, fold, config, stats, batch_size=64)
+x, y = next(iter(loaders["train"]))  # [batch, 18, 1024], [batch]
+# EEGNet của TorchEEG nhận x.unsqueeze(1).
+```
+
+Với nhánh ICA, gọi `fold_ica` từ `src.preprocessing.window_pipeline` với thư mục processed, bảng rà soát và fold. Truyền mô hình và chữ ký trả về qua `ica` và `signature`, cùng `variant="ica"`, vào `make_loaders`. Loader đọc FIF theo nhu cầu, giữ thứ tự validation/test và xáo trộn train bằng seed cấu hình. Không dùng outer-test để chọn mô hình hay ngưỡng.

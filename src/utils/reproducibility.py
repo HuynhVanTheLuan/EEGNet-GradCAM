@@ -33,3 +33,49 @@ def seed_worker(worker_id: int) -> None:
     worker_seed = torch.initial_seed() % (2**32)
     np.random.seed(worker_seed)
     random.seed(worker_seed)
+
+
+def environment_metadata() -> dict:
+    """Capture runtime details without recording local paths or patient data."""
+    import hashlib
+    import importlib.metadata
+    from pathlib import Path
+    import platform
+    import subprocess
+
+    versions = {}
+    for package in ("torch", "torcheeg", "mne", "numpy", "pandas", "scipy", "scikit-learn", "PyYAML"):
+        try:
+            versions[package] = importlib.metadata.version(package)
+        except importlib.metadata.PackageNotFoundError:
+            versions[package] = None
+    try:
+        revision = subprocess.run(
+            ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+        ).stdout.strip()
+        dirty = bool(subprocess.run(
+            ["git", "status", "--porcelain"], capture_output=True, text=True, check=True
+        ).stdout.strip())
+    except (OSError, subprocess.CalledProcessError):
+        revision, dirty = None, None
+    root = Path(__file__).resolve().parents[2]
+    files = (
+        "scripts/prepare_window_loaders.py",
+        "src/preprocessing/window_dataset.py",
+        "src/preprocessing/window_pipeline.py",
+        "src/preprocessing/split_validation.py",
+        "src/utils/reproducibility.py",
+        "configs/base.yaml",
+        "configs/splits/outer_inner_folds.json",
+        "configs/splits/fold_assignments.csv",
+        "requirements.txt",
+    )
+    hashes = {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in files}
+    return {
+        "source_sha256": hashes,
+        "python": platform.python_version(), "dependencies": versions,
+        "platform": platform.system(), "machine": platform.machine(),
+        "processor": platform.processor(), "torch_cuda": torch.version.cuda,
+        "cuda_available": torch.cuda.is_available(), "code_revision": revision,
+        "working_tree_dirty": dirty,
+    }
